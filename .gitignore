@@ -20,3 +20,7 @@ Thumbs.db
 # Capturi de ecran si loguri din proiect
 Screenshot_*.png
 *.log
+
+# Python (simulatorul KUKSA)
+.venv/
+__pycache__/
