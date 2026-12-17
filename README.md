@@ -16,6 +16,11 @@ It is built with Kotlin and Jetpack Compose. Live vehicle data comes from the
   by the vehicle or charger, for example when the cable is unplugged).
 - Connection badge (*Vehicle connected* / *Vehicle disconnected*), with automatic reconnection
   when the connection to the Databroker drops.
+  
+## Demo
+
+A short walkthrough of the app with the KUKSA Databroker and the vehicle simulator:
+[docs/demo.mp4](docs/Video Project.mp4)
 
 ## Architecture
 
