@@ -21,6 +21,8 @@ data class ChargingUiState(
     val sessionStartedAt: String = "9:50 AM",
     val sessionDurationMin: Int = 34,
     val averagePowerKw: Int = 122,
+    /** False cand nu exista legatura cu masina; valorile de pe ecran pot fi vechi. */
+    val connected: Boolean = true,
 )
 
 /** Transforma starea din domeniu in ce afiseaza ecranul. */

@@ -3,8 +3,10 @@ package com.example.evchargermanager.ui.charging
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.evchargermanager.domain.model.ChargeSchedule
+import com.example.evchargermanager.domain.model.ChargeSession
 import com.example.evchargermanager.domain.usecase.ObserveChargeSchedule
 import com.example.evchargermanager.domain.usecase.ObserveCharging
+import com.example.evchargermanager.domain.usecase.ObserveConnection
 import com.example.evchargermanager.domain.usecase.SetChargeLimit
 import com.example.evchargermanager.domain.usecase.SetChargeSchedule
 import com.example.evchargermanager.domain.usecase.StartCharging
@@ -12,6 +14,8 @@ import com.example.evchargermanager.domain.usecase.StopCharging
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,13 +30,19 @@ class ChargingViewModel(
     private val setChargeLimitUseCase: SetChargeLimit,
     observeChargeScheduleUseCase: ObserveChargeSchedule,
     private val setChargeScheduleUseCase: SetChargeSchedule,
+    observeConnectionUseCase: ObserveConnection,
     private val simulateInterruptionAction: () -> Unit = {},
 ) : ViewModel() {
 
     val uiState: StateFlow<ChargingUiState> = combine(
-        observeChargingUseCase(),
+        // null pana la primele date, ca starea conexiunii sa se vada si cand masina nu raspunde deloc.
+        observeChargingUseCase().map<ChargeSession, ChargeSession?> { it }.onStart { emit(null) },
         observeChargeScheduleUseCase(),
-    ) { session, schedule -> session.toUiState(schedule) }
+        observeConnectionUseCase(),
+    ) { session, schedule, connected ->
+        val state = session?.toUiState(schedule) ?: ChargingUiState(schedule = schedule)
+        state.copy(connected = connected)
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),

@@ -5,6 +5,7 @@ import com.example.evchargermanager.data.kuksa.KuksaDataBroker
 import com.example.evchargermanager.data.kuksa.KuksaVehicleEnergyRepository
 import com.example.evchargermanager.domain.repository.VehicleEnergyRepository
 import com.example.evchargermanager.domain.usecase.ObserveChargeSchedule
+import com.example.evchargermanager.domain.usecase.ObserveConnection
 import com.example.evchargermanager.domain.usecase.ObserveCharging
 import com.example.evchargermanager.domain.usecase.SetChargeLimit
 import com.example.evchargermanager.domain.usecase.SetChargeSchedule
@@ -13,7 +14,6 @@ import com.example.evchargermanager.domain.usecase.StopCharging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 /** De unde vin datele despre incarcare. */
 enum class VehicleDataSource {
@@ -39,18 +39,11 @@ class AppContainer {
     private val fakeVehicle: FakeVehicleEnergyRepository? =
         if (dataSource == VehicleDataSource.SIMULATOR) FakeVehicleEnergyRepository(appScope) else null
 
-    private val kuksaVehicle: KuksaVehicleEnergyRepository? =
-        if (dataSource == VehicleDataSource.KUKSA) {
-            KuksaVehicleEnergyRepository(
-                broker = KuksaDataBroker(host = KUKSA_HOST, port = KUKSA_PORT),
-                scope = appScope,
-            )
-        } else {
-            null
-        }
-
     private val vehicleEnergyRepository: VehicleEnergyRepository =
-        fakeVehicle ?: requireNotNull(kuksaVehicle)
+        fakeVehicle ?: KuksaVehicleEnergyRepository(
+            broker = KuksaDataBroker(host = KUKSA_HOST, port = KUKSA_PORT),
+            scope = appScope,
+        )
 
     val observeCharging = ObserveCharging(vehicleEnergyRepository)
     val startCharging = StartCharging(vehicleEnergyRepository)
@@ -58,13 +51,11 @@ class AppContainer {
     val setChargeLimit = SetChargeLimit(vehicleEnergyRepository)
     val observeChargeSchedule = ObserveChargeSchedule(vehicleEnergyRepository)
     val setChargeSchedule = SetChargeSchedule(vehicleEnergyRepository)
+    val observeConnection = ObserveConnection(vehicleEnergyRepository)
 
-    // Doar pentru demo (long-press pe ecran): opreste incarcarea ca si cum s-ar fi intrerupt.
-    // Cu KUKSA, o intrerupere "reala" se poate face si din tools/kuksa-sim, cu "unplug".
-    val simulateInterruption: () -> Unit = {
-        fakeVehicle?.simulateInterruption()
-        kuksaVehicle?.let { vehicle -> appScope.launch { vehicle.simulateInterruption() } }
-    }
+    // Long-press pe ecran: intrerupere de demo, doar cu simulatorul din aplicatie.
+    // Cu KUKSA, intreruperea vine de la masina (in tools/kuksa-sim: comanda "unplug").
+    val simulateInterruption: () -> Unit = { fakeVehicle?.simulateInterruption() }
 
     private companion object {
         /** Laptopul vazut din emulatorul Android. Pe un dispozitiv real: IP-ul laptopului. */

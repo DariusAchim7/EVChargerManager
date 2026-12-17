@@ -21,6 +21,7 @@ class ChargingViewModelFactory(
             setChargeLimitUseCase = container.setChargeLimit,
             observeChargeScheduleUseCase = container.observeChargeSchedule,
             setChargeScheduleUseCase = container.setChargeSchedule,
+            observeConnectionUseCase = container.observeConnection,
             simulateInterruptionAction = container.simulateInterruption,
         ) as T
     }

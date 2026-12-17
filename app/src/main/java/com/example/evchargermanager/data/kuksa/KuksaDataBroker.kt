@@ -6,10 +6,13 @@ import io.grpc.ManagedChannelBuilder
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.flow.scan
 import kotlinx.coroutines.sync.Mutex
@@ -37,17 +40,49 @@ class KuksaDataBroker(
     private var channel: ManagedChannel? = null
     private var connection: DataBrokerConnection? = null
 
+    private val _connected = MutableStateFlow(false)
+
+    /**
+     * True cat timp sosesc date de la masina, false daca nu a venit nimic de [NO_DATA_DISCONNECTED_MILLIS]
+     * (broker oprit, legatura cazuta sau masina/simulatorul oprit). Simulatorul publica o data pe
+     * secunda, deci tacerea inseamna ca legatura lipseste. Se actualizeaza cat timp cineva urmareste [observe].
+     */
+    val connected: StateFlow<Boolean> = _connected.asStateFlow()
+
     /**
      * Valorile curente ale semnalelor [paths], emise din nou la fiecare schimbare.
      * Brokerul trimite la inceput toate valorile, apoi doar ce s-a schimbat; aici se aduna
      * intr-o singura harta. Daca legatura cade, se reconecteaza singur dupa [RETRY_DELAY_MILLIS].
      */
     fun observe(paths: List<String>): Flow<Map<String, Types.Value>> =
-        flow {
-            val updates = connection().kuksaValV2
-                .subscribe(SubscribeRequestV2(paths))
-                .map { response -> response.entriesMap }
-            emitAll(updates)
+        channelFlow {
+            val connection = connection()
+            var lastUpdate = System.currentTimeMillis()
+            var received = 0
+
+            // Daca brokerul se opreste, abonamentul poate ramane agatat fara nicio eroare.
+            // Supraveghem deci datele: fara date un timp -> "deconectat", apoi reconectare.
+            launch {
+                while (isActive) {
+                    delay(WATCHDOG_TICK_MILLIS)
+                    val silentFor = System.currentTimeMillis() - lastUpdate
+                    if (silentFor > NO_DATA_DISCONNECTED_MILLIS) _connected.value = false
+                    if (silentFor > NO_DATA_RECONNECT_MILLIS) {
+                        throw IllegalStateException("Niciun mesaj de la Databroker de ${silentFor / 1000} s")
+                    }
+                }
+            }
+
+            connection.kuksaValV2.subscribe(SubscribeRequestV2(paths)).collect { response ->
+                lastUpdate = System.currentTimeMillis()
+                received++
+                // Primul mesaj e doar instantaneul valorilor din broker, care pot fi vechi
+                // (de ex. simulatorul e oprit). Abia urmatoarele arata ca masina chiar trimite date.
+                if (received > 1) _connected.value = true
+                send(response.entriesMap)
+            }
+            // Abonamentul s-a incheiat fara eroare (brokerul s-a oprit): tot reconectare.
+            throw IllegalStateException("Abonamentul la Databroker s-a incheiat")
         }
             .scan(emptyMap<String, Types.Value>()) { current, changed ->
                 val next = current.toMutableMap()
@@ -59,6 +94,7 @@ class KuksaDataBroker(
             }
             .retryWhen { cause, _ ->
                 Log.w(TAG, "Legatura cu Databroker-ul ($host:$port) a cazut, reincerc", cause)
+                _connected.value = false
                 reset()
                 delay(RETRY_DELAY_MILLIS)
                 true
@@ -105,6 +141,9 @@ class KuksaDataBroker(
     private companion object {
         const val CONNECT_TIMEOUT_SECONDS = 5L
         const val RETRY_DELAY_MILLIS = 3_000L
+        const val WATCHDOG_TICK_MILLIS = 1_000L
+        const val NO_DATA_DISCONNECTED_MILLIS = 5_000L
+        const val NO_DATA_RECONNECT_MILLIS = 15_000L
     }
 }
 

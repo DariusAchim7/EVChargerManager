@@ -20,4 +20,7 @@ interface VehicleEnergyRepository {
     fun observeSchedule(): Flow<ChargeSchedule>
 
     suspend fun setSchedule(schedule: ChargeSchedule)
+
+    /** True cat timp datele vin de la masina; false cand legatura cu ea lipseste. */
+    fun observeConnection(): Flow<Boolean>
 }

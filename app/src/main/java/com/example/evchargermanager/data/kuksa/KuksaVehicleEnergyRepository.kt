@@ -56,6 +56,8 @@ class KuksaVehicleEnergyRepository(
 
     override fun observeSchedule(): Flow<ChargeSchedule> = schedule.asStateFlow()
 
+    override fun observeConnection(): Flow<Boolean> = broker.connected
+
     // Ecranul se schimba doar cand masina confirma (prin valorile publicate),
     // deci o comanda refuzata lasa pe ecran valoarea veche.
 
@@ -65,15 +67,6 @@ class KuksaVehicleEnergyRepository(
 
     override suspend fun stopCharging() {
         tracker.onStopRequested()
-        command(VssSignals.START_STOP, stringValue("STOP"))
-    }
-
-    /**
-     * Doar pentru demo (long-press pe ecran): cere masinii sa opreasca incarcarea, dar fara
-     * sa anunte trackerul ca e oprirea utilizatorului. Oprirea apare deci ca INTERRUPTED,
-     * iar cablul ramane conectat, ca Retry sa poata porni incarcarea din nou.
-     */
-    suspend fun simulateInterruption() {
         command(VssSignals.START_STOP, stringValue("STOP"))
     }
 

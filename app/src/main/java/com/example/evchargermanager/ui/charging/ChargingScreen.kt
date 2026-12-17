@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -133,12 +135,16 @@ private fun ChargingHeader(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier) {
-        Text(
-            text = "Charging",
-            fontSize = 40.sp,
-            fontWeight = FontWeight.Bold,
-            color = EvColors.TextPrimary
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Charging",
+                fontSize = 40.sp,
+                fontWeight = FontWeight.Bold,
+                color = EvColors.TextPrimary
+            )
+            Spacer(Modifier.width(16.dp))
+            ConnectionBadge(connected = state.connected)
+        }
         Spacer(Modifier.height(8.dp))
         when (state.status) {
             ChargingStatus.CHARGING -> {
@@ -171,6 +177,36 @@ private fun ChargingHeader(
                 HeaderSubtitle(text = "Your vehicle is ready to drive.")
             }
         }
+    }
+}
+
+/** Arata daca datele vin de la masina (KUKSA) sau daca legatura lipseste. */
+@Composable
+private fun ConnectionBadge(
+    connected: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val color = if (connected) EvColors.Green else EvColors.Red
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(color.copy(alpha = 0.12f))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(color)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = if (connected) "Vehicle connected" else "Vehicle disconnected",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = color
+        )
     }
 }
 
@@ -328,6 +364,12 @@ private fun SettingsCard(
 @Composable
 private fun ChargingScreenPreview() {
     ChargingScreen(state = ChargingUiState())
+}
+
+@Preview(name = "Charging - fara conexiune", widthDp = 1408, heightDp = 620, showBackground = true)
+@Composable
+private fun ChargingScreenDisconnectedPreview() {
+    ChargingScreen(state = ChargingUiState(connected = false))
 }
 
 @Preview(name = "Charging - oprit", widthDp = 1408, heightDp = 620, showBackground = true)

@@ -12,6 +12,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -60,6 +61,9 @@ class FakeVehicleEnergyRepository(
     override fun observeCharging(): Flow<ChargeSession> = state.asStateFlow()
 
     override fun observeSchedule(): Flow<ChargeSchedule> = schedule.asStateFlow()
+
+    // Masina simulata e in aplicatie, deci legatura nu poate cadea.
+    override fun observeConnection(): Flow<Boolean> = flowOf(true)
 
     override suspend fun setSchedule(schedule: ChargeSchedule) {
         this.schedule.value = schedule

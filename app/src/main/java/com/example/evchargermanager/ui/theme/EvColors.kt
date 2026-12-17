@@ -12,4 +12,5 @@ internal object EvColors {
     val ButtonNeutral = Color(0xFFD3D7DC)
     val Green = Color(0xFF19C45A)
     val GreenDark = Color(0xFF12A14A)
+    val Red = Color(0xFFD93B3B)
 }
